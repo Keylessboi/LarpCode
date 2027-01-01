@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process"
 import fs from "node:fs"
 import type { VpnEndpoint } from "@opencode/util/larpcode-egress-state"
 import type { VpnProvider } from "@opencode/util/larpcode-settings"
@@ -28,7 +29,25 @@ export function parseWireguardConfig(rawOrPath: string): WireguardConfig {
   let text = trimmed
   if (!trimmed.includes("[Interface]") && !trimmed.includes("[Peer]")) {
     try {
-      if (fs.existsSync(trimmed)) text = fs.readFileSync(trimmed, "utf8")
+      if (fs.existsSync(trimmed)) {
+        if (trimmed.toLowerCase().endsWith(".zip")) {
+          try {
+            text = execFileSync("unzip", ["-p", trimmed, "*.conf"], { encoding: "utf8", timeout: 5_000 })
+          } catch {
+            text = execFileSync(
+              "python3",
+              [
+                "-c",
+                "import sys,zipfile;z=zipfile.ZipFile(sys.argv[1]);n=[x for x in z.namelist() if x.endswith('.conf')];sys.stdout.write(z.read(n[0]).decode() if n else '')",
+                trimmed,
+              ],
+              { encoding: "utf8", timeout: 5_000 },
+            )
+          }
+        } else {
+          text = fs.readFileSync(trimmed, "utf8")
+        }
+      }
     } catch {
       /* treat as inline if unreadable */
     }
